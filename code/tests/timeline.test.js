@@ -69,3 +69,24 @@ describe('store timeline', () => {
     expect(s.hasRecording('autre', h * HOUR)).toBe(null)
   })
 })
+
+describe('magnétisme en relecture, enregistrement continu', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  it('saute le vide jusqu’au prochain événement, même dans un enregistrement', () => {
+    const tl = useTimelineStore()
+    const h = Math.floor((Date.now() - 3 * HOUR) / HOUR), t0 = h * HOUR
+    tl.chunks[`cam:${h}`] = { rec: [{ s: t0, e: t0 + HOUR }], motion: [{ s: t0 + 600e3, e: t0 + 610e3 }], reviews: [] }
+    tl.live = false; tl.time = t0 + 60e3
+    tl.skipGap(['cam'])
+    expect(tl.time).toBe(t0 + 600e3)
+  })
+  it('aucun événement coché : lecture normale', () => {
+    const tl = useTimelineStore()
+    const h = Math.floor((Date.now() - 3 * HOUR) / HOUR), t0 = h * HOUR
+    tl.chunks[`cam:${h}`] = { rec: [{ s: t0, e: t0 + HOUR }], motion: [{ s: t0 + 600e3, e: t0 + 610e3 }], reviews: [] }
+    Object.assign(tl.filters, { person: false, car: false, animal: false, other: false, motion: false })
+    tl.live = false; tl.time = t0 + 60e3
+    tl.skipGap(['cam'])
+    expect(tl.time).toBe(t0 + 60e3)
+  })
+})

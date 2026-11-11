@@ -66,7 +66,8 @@ function onRowDrop(e, id) {
   rowDragEnd()
 }
 function rowDragEnd() { dragId.value = null; dropAt.value = null }
-const selectedCam = computed(() => layouts.active?.cells[layouts.selected])
+// Caméra en évidence : la case agrandie s'il y en a une, sinon la case sélectionnée
+const selectedCam = computed(() => layouts.active?.cells[layouts.focus ?? layouts.selected])
 const cursorTime = computed(() => (tl.live ? now.value : tl.time))
 
 /* ---------- Règle graduée ---------- */
@@ -142,26 +143,26 @@ function onUp(e) {
   const d = drag
   drag = null
   if (d.moved) return
-  if (d.cam) { const i = layouts.active.cells.indexOf(d.cam); if (i >= 0) layouts.selected = i }
+  if (d.cam) selectCam(d.cam)
   tl.seek(snap(timeAt(e.clientX), d.cam), d.cam || null)
 }
 
-// Magnétisme : un clic à quelques pixels d'un élément affiché (filtres appliqués) se cale sur son début.
-// Dans un élément, le clic reste où il est. Les enregistrements n'aimantent que s'ils sont affichés.
-const SNAP_PX = 10
+// Magnétisme : un clic hors de tout événement affiché (filtres appliqués) se cale sur le début de
+// l'événement suivant dans la vue, sur la caméra cliquée ; s'il n'y en a pas, sur le précédent.
+// Dans un événement, le clic reste où il est. Les enregistrements n'aimantent pas (en continu,
+// ils couvrent tout). Aucun événement dans la vue : clic tel quel.
 function snap(t, cam) {
-  const tol = (SNAP_PX / (ruler.value?.clientWidth || 800)) * (tl.view.end - tl.view.start)
-  let best = null, bestDist = tol
+  const { start, end } = tl.view
+  let next = Infinity, prev = null
   for (const id of cam ? [cam] : cams.value) {
-    const d = tl.rangesFor(id)
-    const list = [...d.reviews.filter((r) => tl.filters[r.type]), ...(tl.filters.motion ? d.motion : []), ...(tl.filters.rec ? d.rec : [])]
-    for (const r of list) {
+    for (const r of tl.eventsIn(tl.rangesFor(id))) {
+      if (r.e < start || r.s > end) continue
       if (t >= r.s && t <= r.e) return t
-      const dist = Math.abs(t - r.s)
-      if (dist <= bestDist) { best = r.s; bestDist = dist }
+      if (r.s > t) next = Math.min(next, r.s)
+      else if (prev === null || r.e > prev.e) prev = r
     }
   }
-  return best ?? t
+  return next < Infinity ? next : prev ? prev.s : t
 }
 function onWheel(e) {
   if (!e.target.closest('[data-track]')) return
@@ -169,7 +170,8 @@ function onWheel(e) {
   if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { tl.pan(((e.deltaX || e.deltaY) / ruler.value.clientWidth) * (tl.view.end - tl.view.start)); return }
   tl.zoom(e.deltaY > 0 ? 1.25 : 0.8, timeAt(e.clientX))
 }
-function selectCam(id) { const i = layouts.active.cells.indexOf(id); if (i >= 0) layouts.selected = i }
+// Vue agrandie : choisir une autre ligne agrandit cette caméra à la place
+function selectCam(id) { const i = layouts.active.cells.indexOf(id); if (i < 0) return; layouts.selected = i; if (layouts.focus !== null) layouts.focus = i }
 
 /* ---------- Aller à une date ---------- */
 function openCal() {
@@ -195,7 +197,7 @@ function loadData() { if (server.server && server.status === 'ok' && cams.value.
 let dataDebounce
 watch(() => [tl.view.start, tl.view.end, cams.value.join()], () => { clearTimeout(dataDebounce); dataDebounce = setTimeout(loadData, 250) })
 onMounted(() => {
-  loop = setInterval(() => { const t = Date.now(); tl.tick(t - last, cams.value); last = t; now.value = t }, 200)
+  loop = setInterval(() => { const t = Date.now(); tl.tick(t - last, layouts.focus !== null && selectedCam.value ? [selectedCam.value] : cams.value) /* vue agrandie : les vides se sautent sur cette caméra seule */; last = t; now.value = t }, 200)
   dataLoop = setInterval(loadData, 30e3)
   loadData()
   ro = new ResizeObserver(() => { rulerWidth.value = ruler.value?.clientWidth || 800 })
@@ -273,7 +275,8 @@ const LABELS = computed(() => ({ person: t('types.person'), car: t('types.car'),
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
           <p v-if="!cams.length" class="p-5 text-center text-[13px] text-ink-3">{{ $t('timeline.noCamera') }}</p>
-          <div v-for="r in rows" :key="r.id" class="group flex h-[26px] border-b border-[#121a26]" :data-cam="r.id">
+          <!-- Caméra sélectionnée en évidence : les autres lignes estompées (pleines au survol) -->
+          <div v-for="r in rows" :key="r.id" class="group flex h-[26px] border-b border-[#121a26] transition-opacity duration-150" :class="{ 'opacity-25 hover:opacity-100': selectedCam && r.id !== selectedCam && rows.length > 1 }" :data-cam="r.id">
             <button draggable="true" class="flex w-[120px] shrink-0 cursor-grab items-center gap-1.5 truncate border-l-2 border-r border-r-[#1e2a3a] px-2.5 text-left text-xs"
               :style="dropAt?.id === r.id ? { boxShadow: dropAt.after ? 'inset 0 -2px 0 var(--color-accent)' : 'inset 0 2px 0 var(--color-accent)' } : null"
               @dragstart="dragId = r.id; $event.dataTransfer.effectAllowed = 'move'; $event.dataTransfer.setData('text/plain', r.id)" @dragover="onRowOver($event, r.id)" @drop="onRowDrop($event, r.id)" @dragend="rowDragEnd"

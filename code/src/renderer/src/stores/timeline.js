@@ -106,18 +106,20 @@ export const useTimelineStore = defineStore('timeline', {
       }
     },
 
-    // Magnétisme en relecture : hors de tout élément affiché (selon les filtres), la lecture saute
-    // au début du prochain, toutes caméras relues confondues. Rien de coché ou rien devant : lecture normale.
+    // Magnétisme en relecture : hors de tout événement affiché (selon les filtres), la lecture saute
+    // au début du prochain, toutes caméras relues confondues. Les enregistrements ne comptent pas
+    // (en continu, ils couvrent tout). Aucun événement coché ou rien devant : lecture normale.
     skipGap(cams) {
       const list = this.playbackCams || cams
-      if (!list.length || !Object.values(this.filters).some(Boolean)) return
+      const f = this.filters
+      if (!list.length || !(f.person || f.car || f.animal || f.other || f.motion)) return
       const t = this.time, now = Date.now()
       let next = Infinity
       for (const cam of list) {
         for (let h = Math.floor(t / HOUR); h <= Math.floor(now / HOUR); h++) {
           const c = this.chunks[`${cam}:${h}`]
           if (!c) continue
-          for (const r of this.visibleIn(c)) {
+          for (const r of this.eventsIn(c)) {
             if (r.s <= t && t < r.e) return // dans un élément : rien à faire
             if (r.s > t && r.s < next) next = r.s
           }
@@ -128,6 +130,11 @@ export const useTimelineStore = defineStore('timeline', {
       this.time = next
       const span = this.view.end - this.view.start
       if (next > this.view.end - span * 0.05) { this.view.start = next - span / 2; this.view.end = next + span / 2 }
+    },
+    // Éléments qui aimantent : événements et mouvement affichés, sans les enregistrements
+    eventsIn(c) {
+      const f = this.filters
+      return [...c.reviews.filter((r) => f[r.type]), ...(f.motion ? c.motion : [])]
     },
     visibleIn(c) {
       const f = this.filters
