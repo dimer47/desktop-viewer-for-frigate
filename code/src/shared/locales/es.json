@@ -349,7 +349,17 @@
     "cacheTitle": "Caché",
     "clearCache": "Vaciar la caché",
     "clearCacheHint": "Imágenes, miniaturas y archivos de la app. Se conservan los ajustes y la sesión. La app se recarga.",
-    "clearCacheGo": "Vaciar"
+    "clearCacheGo": "Vaciar",
+    "pauseHidden": "Pausar en segundo plano",
+    "pauseHiddenHint": "Ventana minimizada, oculta o tapada: flujos detenidos, alertas mantenidas. Se reanuda al volver. Muros de vídeo no afectados.",
+    "pauseDelay": "Retraso antes de pausar",
+    "pauseNow": "Inmediato",
+    "pauseSec": "{n} s",
+    "pauseMin": "{n} min",
+    "pauseBatteryOnly": "Solo con batería",
+    "debugLog": "Registro de depuración",
+    "debugLogHint": "Guarda pausas, reanudaciones, conexiones de vídeo y errores en un archivo por día. Se conserva 90 días.",
+    "debugLogOpen": "Abrir carpeta"
   },
   "help": {
     "panels": "Mosaicos · Eventos · Línea de tiempo",

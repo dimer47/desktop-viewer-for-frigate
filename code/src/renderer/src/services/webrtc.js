@@ -4,6 +4,7 @@
 let workingEndpoint = null // mémorise l'URL qui a répondu, pour ne pas retester à chaque caméra
 
 import { baseUrl, isInternal } from './frigate'
+import { dlog } from './debugLog'
 
 // 1er essai : via Frigate (authentifié sur le port 8971). Les deux suivants ne servent
 // qu'en accès interne, si l'API go2rtc est exposée directement.
@@ -14,13 +15,18 @@ function endpoints(server, cam) {
   return [viaFrigate, `http://${server.host}:1984/api/webrtc?src=${src}`, `http://${server.host}:8555/api/webrtc?src=${src}`]
 }
 
-function waitIce(pc, ms = 2000) {
+// Fin de collecte ICE : « complete », ou peu après le premier candidat (en réseau local, les
+// candidats « host » arrivent ensemble et suffisent) ; 2 s au plus. Gagne jusqu'à 1 s par caméra.
+export function waitIce(pc, ms = 2000, grace = 150) {
   if (pc.iceGatheringState === 'complete') return Promise.resolve()
   return new Promise((resolve) => {
-    const done = () => { pc.removeEventListener('icegatheringstatechange', check); resolve() }
+    let g = null
+    const done = () => { clearTimeout(t); clearTimeout(g); pc.removeEventListener('icegatheringstatechange', check); pc.removeEventListener('icecandidate', onCand); resolve() }
     const check = () => pc.iceGatheringState === 'complete' && done()
+    const onCand = (e) => { if (e.candidate && !g) g = setTimeout(done, grace) }
     pc.addEventListener('icegatheringstatechange', check)
-    setTimeout(done, ms)
+    pc.addEventListener('icecandidate', onCand)
+    const t = setTimeout(done, ms)
   })
 }
 
@@ -34,12 +40,14 @@ export async function connectWebRTC(server, cam, video, onFail) {
   pc.addTransceiver('audio', { direction: 'recvonly' })
   pc.ontrack = (e) => { if (video.srcObject !== e.streams[0]) video.srcObject = e.streams[0] }
   pc.onconnectionstatechange = () => {
-    if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) onFail?.(pc.connectionState)
+    if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) { dlog('webrtc', `${cam} : connexion ${pc.connectionState}`); onFail?.(pc.connectionState) }
   }
 
+  const t0 = performance.now()
   try {
     await pc.setLocalDescription(await pc.createOffer())
     await waitIce(pc)
+    const tIce = Math.round(performance.now() - t0)
 
     const list = workingEndpoint ? [workingEndpoint(server, cam)] : endpoints(server, cam)
     for (const url of list) {
@@ -50,10 +58,12 @@ export async function connectWebRTC(server, cam, video, onFail) {
           const i = endpoints(server, cam).indexOf(url)
           workingEndpoint = (s, c) => endpoints(s, c)[i]
         }
+        dlog('webrtc', `${cam} : réponse en ${Math.round(performance.now() - t0)} ms (ICE ${tIce} ms)`)
         return pc
       }
     }
   } catch (e) {
+    dlog('webrtc', `${cam} : échec, ${e.message}`)
     pc.onconnectionstatechange = null
     pc.close()
     throw e

@@ -349,7 +349,17 @@
     "cacheTitle": "Cache",
     "clearCache": "Clear cache",
     "clearCacheHint": "Images, thumbnails and app files. Settings and sign-in are kept. The app reloads.",
-    "clearCacheGo": "Clear"
+    "clearCacheGo": "Clear",
+    "pauseHidden": "Pause in the background",
+    "pauseHiddenHint": "Window minimized, hidden or covered: streams stopped, alerts kept. Resumes on return. Video walls not affected.",
+    "pauseDelay": "Delay before pausing",
+    "pauseNow": "Immediately",
+    "pauseSec": "{n} s",
+    "pauseMin": "{n} min",
+    "pauseBatteryOnly": "Only on battery",
+    "debugLog": "Debug log",
+    "debugLogHint": "Records pauses, resumes, video connections and errors in one file per day. Kept 90 days.",
+    "debugLogOpen": "Open folder"
   },
   "help": {
     "panels": "Layouts · Events · Timeline",

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, session, net, safeStorage, Notification, Tray, Menu, screen, nativeImage, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, session, net, safeStorage, Notification, Tray, Menu, screen, nativeImage, dialog, powerMonitor } from 'electron'
 import { join } from 'node:path'
 import { readFileSync, writeFileSync, rmSync, createWriteStream } from 'node:fs'
 import { Transform } from 'node:stream'
@@ -8,6 +8,7 @@ import os from 'node:os'
 import { createHash, randomBytes } from 'node:crypto'
 import { resolveLang, translate } from '../shared/langs'
 import { initUpdater } from './updater'
+import { makeLogger } from './logs'
 import { remapScreens } from './screenMatch'
 import { isAllowedHttpUrl, isExternalUrlSafe, allowedIn as allowedInSet, isAppUrl, buildMultipart } from './guards'
 
@@ -221,10 +222,33 @@ const DEFAULTS = {
   startAtLogin: false,
   startHidden: false,
   closeToTray: true,
+  pauseHidden: false, // couper les flux quand la fenêtre est cachée
+  pauseDelay: 30, // secondes
+  pauseBatteryOnly: false,
+  debugLog: false, // journal de débogage dans logs/ (90 jours)
   screens: {} // id d'écran → { layout, enabled }
 }
 let settings = DEFAULTS
 const saveSettings = () => writeJson('settings.json', settings)
+
+/* Journal de débogage (réglage debugLog) */
+let writeLog = null
+const dlog = (line) => { if (!settings.debugLog) return; try { (writeLog ||= makeLogger(file('logs')))(line) } catch { /* disque plein, droits : ignoré */ } }
+ipcMain.handle('log:write', (_e, line) => { dlog(line); return true })
+ipcMain.handle('log:open', () => shell.openPath(file('logs')))
+
+/* Alimentation : verrouillage, veille, batterie → pause des flux (services/idle.js) */
+const power = { locked: false, onBattery: false }
+const sendPower = (p) => { dlog(`[alimentation] ${JSON.stringify(p)}`); Object.assign(power, p); for (const w of BrowserWindow.getAllWindows()) w.webContents.send('power:changed', { ...power }) }
+ipcMain.handle('power:get', () => { power.onBattery = powerMonitor.isOnBatteryPower(); return { ...power } })
+app.whenReady().then(() => {
+  powerMonitor.on('lock-screen', () => sendPower({ locked: true }))
+  powerMonitor.on('suspend', () => sendPower({ locked: true }))
+  powerMonitor.on('unlock-screen', () => sendPower({ locked: false }))
+  powerMonitor.on('resume', () => sendPower({ locked: false }))
+  powerMonitor.on('on-battery', () => sendPower({ onBattery: true }))
+  powerMonitor.on('on-ac', () => sendPower({ onBattery: false }))
+})
 
 ipcMain.handle('settings:get', () => ({ ...settings, systemLocale: app.getLocale() }))
 ipcMain.handle('settings:set', (_e, patch) => {

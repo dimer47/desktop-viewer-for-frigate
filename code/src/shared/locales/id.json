@@ -349,7 +349,17 @@
     "cacheTitle": "Cache",
     "clearCache": "Kosongkan cache",
     "clearCacheHint": "Gambar, thumbnail, dan file aplikasi. Pengaturan dan login tetap tersimpan. Aplikasi dimuat ulang.",
-    "clearCacheGo": "Kosongkan"
+    "clearCacheGo": "Kosongkan",
+    "pauseHidden": "Jeda di latar belakang",
+    "pauseHiddenHint": "Jendela diminimalkan, disembunyikan atau tertutup: stream dihentikan, peringatan tetap. Lanjut saat kembali. Dinding video tidak terpengaruh.",
+    "pauseDelay": "Jeda sebelum berhenti",
+    "pauseNow": "Segera",
+    "pauseSec": "{n} dtk",
+    "pauseMin": "{n} mnt",
+    "pauseBatteryOnly": "Hanya saat baterai",
+    "debugLog": "Log debug",
+    "debugLogHint": "Mencatat jeda, lanjutan, koneksi video, dan galat dalam satu file per hari. Disimpan 90 hari.",
+    "debugLogOpen": "Buka folder"
   },
   "help": {
     "panels": "Tata letak · Peristiwa · Linimasa",

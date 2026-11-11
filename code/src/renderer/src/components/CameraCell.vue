@@ -5,6 +5,7 @@ import { useUiStore } from '@/stores/ui'
 import Hls from 'hls.js'
 import { snapshotUrl, getRecordings, vodUrl } from '@/services/frigate'
 import { connectWebRTC } from '@/services/webrtc'
+import { paused, noteResumed } from '@/services/idle'
 import { pickStream, hasSubStream, cellQuality, QUALITIES } from '@/services/streams'
 import { CFG, readReport, metrics, step, trialDone, initState, reason, slot } from '@/services/adaptive'
 import { useTimelineStore } from '@/stores/timeline'
@@ -39,7 +40,7 @@ const now = ref(Date.now())
 const cam = computed(() => server.camById(props.camId))
 const offline = computed(() => server.online[props.camId] === false)
 const frozen = computed(() => server.status === 'lost')
-const wantVideo = computed(() => ui.liveMode === 'webrtc' && !frozen.value && !offline.value && !playback.value)
+const wantVideo = computed(() => ui.liveMode === 'webrtc' && !paused.value && !frozen.value && !offline.value && !playback.value)
 const showVideo = computed(() => wantVideo.value && rtc.value === 'playing')
 
 /* ---- Flux HD / SD (seulement si Frigate déclare un sous-flux dans live.streams) ---- */
@@ -93,7 +94,7 @@ function snapHeight() {
 }
 let snapImg = null // image en cours de chargement : une seule à la fois (lien lent = pas d'empilement)
 function loadSnapshot() {
-  if (snapImg || frozen.value || showVideo.value || playback.value || !server.server) return
+  if (snapImg || paused.value || frozen.value || showVideo.value || playback.value || !server.server) return
   const cam = props.camId
   const url = snapshotUrl(server.server, cam, snapHeight())
   const img = (snapImg = new Image())
@@ -236,10 +237,25 @@ watch(() => props.camId, () => { aState = null; prevRaw = null; lastM.value = nu
 onBeforeUnmount(() => clearInterval(adaptTimer))
 function onPlaying() {
   rtc.value = 'playing'
+  noteResumed(props.camId)
   lastFrame.value = Date.now()
   media.hasAudio[props.camId] = !!video.value?.srcObject?.getAudioTracks().length
 }
 
+// Pause en arrière-plan : la dernière image vidéo reste affichée, pour un retour sans écran noir
+// (synchrone : avant que la coupure du flux ne vide l'élément vidéo)
+watch(paused, (p) => {
+  if (!p) return
+  if (snapImg) { snapImg.onload = snapImg.onerror = null; snapImg.src = ''; snapImg = null }
+  const v = video.value
+  if (rtc.value !== 'playing' || !v?.videoWidth) return // showVideo est déjà faux : il dépend de paused
+  try {
+    const c = document.createElement('canvas')
+    c.width = v.videoWidth; c.height = v.videoHeight
+    c.getContext('2d').drawImage(v, 0, 0)
+    imgSrc.value = c.toDataURL('image/jpeg', 0.8); imgError.value = false
+  } catch { /* image gardée telle quelle */ }
+}, { flush: 'sync' })
 watch(wantVideo, (v) => (v ? startVideo() : stopVideo()))
 // Changement de flux (HD ↔ SD) : on ferme l'ancienne connexion et on rouvre ; rien si le flux reste le même
 // (changement de caméra : déjà relancé par l'observateur de camId)

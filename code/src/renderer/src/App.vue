@@ -29,6 +29,8 @@ import { t, loc, setLocale } from '@/i18n'
 import { resolveLang } from '../../shared/langs'
 import { load, save } from '@/stores/storage'
 import { wantNotify } from '@/services/notifyRules'
+import { initIdle, setIdleConfig } from '@/services/idle'
+import { setDebugLog, dlog } from '@/services/debugLog'
 import { useStatsStore } from '@/stores/stats'
 import { parseTrackUpdate, matchWatch, watchConf, createGate, UNKNOWN } from '@/services/watch'
 import { playEvent } from '@/stores/playEvent'
@@ -86,7 +88,17 @@ if (!wall) {
 onMounted(async () => {
   await appSettings.init()
   setLocale(resolveLang(appSettings.s.lang, appSettings.s.systemLocale))
+  watch(() => appSettings.s.debugLog, (v) => { setDebugLog(v); if (v) dlog('app', `journal actif, fenêtre ${wall ? 'mur vidéo' : 'principale'}`) }, { immediate: true })
   server.resume()
+  // Pause en arrière-plan (fenêtre principale seulement) : la relecture se fige et reprend au retour
+  if (!wall) {
+    let wasPlaying = false
+    await initIdle({
+      onPause() { wasPlaying = !tl.live && tl.playing; if (wasPlaying) tl.playing = false },
+      onResume() { if (wasPlaying && !tl.live) tl.playing = true; wasPlaying = false }
+    })
+    watch(() => [appSettings.s.pauseHidden, appSettings.s.pauseDelay, appSettings.s.pauseBatteryOnly], () => setIdleConfig(appSettings.s), { immediate: true })
+  }
   if (!wall) window.native.onNotificationClick((id) => {
     if (!id) return
     const tr = tracked.get(id)

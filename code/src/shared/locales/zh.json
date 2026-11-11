@@ -349,7 +349,17 @@
     "cacheTitle": "缓存",
     "clearCache": "清除缓存",
     "clearCacheHint": "图像、缩略图和应用文件。设置和登录将保留。应用将重新加载。",
-    "clearCacheGo": "清除"
+    "clearCacheGo": "清除",
+    "pauseHidden": "后台暂停",
+    "pauseHiddenHint": "窗口最小化、隐藏或被遮挡：停止视频流，保留警报。返回时恢复。视频墙不受影响。",
+    "pauseDelay": "暂停前延迟",
+    "pauseNow": "立即",
+    "pauseSec": "{n} 秒",
+    "pauseMin": "{n} 分钟",
+    "pauseBatteryOnly": "仅使用电池时",
+    "debugLog": "调试日志",
+    "debugLogHint": "将暂停、恢复、视频连接和错误按天记录到文件。保留 90 天。",
+    "debugLogOpen": "打开文件夹"
   },
   "help": {
     "panels": "布局 · 事件 · 时间轴",
