@@ -50,7 +50,7 @@ function fullscreen() { document.fullscreenElement ? document.exitFullscreen() :
   <header class="flex h-[46px] shrink-0 items-center gap-2.5 overflow-hidden whitespace-nowrap border-b border-line bg-panel px-3.5">
     <div class="flex shrink-0 items-center gap-2 text-lg font-bold text-accent">
       <img :src="logo" alt="" width="22" height="22" draggable="false">
-      FrigateView
+      Desktop Viewer for Frigate
     </div>
     <div class="h-[22px] w-px shrink-0 bg-line" />
     <button class="flex min-w-0 items-center gap-2 rounded px-1.5 py-0.5 text-[13px] text-ink-2 hover:bg-raised hover:text-ink" :title="$t('toolbar.serverTitle', { version: server.version || '?' })" @click="appSettings.show('server')">

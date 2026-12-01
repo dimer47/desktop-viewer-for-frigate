@@ -1,6 +1,6 @@
 # Composants tiers
 
-FrigateView est distribué sous licence AGPL-3.0-or-later (voir `LICENSE`), avec les conditions supplémentaires de `ADDITIONAL_TERMS.md`.
+Desktop Viewer for Frigate est distribué sous licence AGPL-3.0-or-later (voir `LICENSE`), avec les conditions supplémentaires de `ADDITIONAL_TERMS.md`.
 Il s'appuie sur les composants ci-dessous, chacun sous sa propre licence, toutes compatibles avec l'AGPL.
 Fichier généré par `npm run licenses` (dossier `code`) : à relancer après tout changement de dépendances.
 
@@ -11,7 +11,7 @@ Fichier généré par `npm run licenses` (dossier `code`) : à relancer après t
 | Electron (Chromium, Node.js, FFmpeg) | MIT ; Chromium : BSD-3-Clause et autres, liste complète dans `LICENSES.chromium.html` livré avec l'app | exécution de l'application |
 | Frigate NVR (serveur, non livré) | MIT | serveur de vidéosurveillance interrogé par l'app |
 
-FrigateView est un projet indépendant, sans lien avec les auteurs de Frigate.
+Desktop Viewer for Frigate est un projet indépendant, sans lien avec les auteurs de Frigate.
 
 ## Dépendances npm livrées (59)
 

@@ -1,4 +1,4 @@
-# Release : pousser un tag « v1.2.3 » lance les tests, construit Windows et macOS, puis publie la release GitHub.
+# Release : pousser un tag « v1.2.3 » lance les tests, construit Windows, macOS et Linux, puis publie la release GitHub.
 #
 # Signature, facultative : utilisée seulement si les secrets existent (Settings → Secrets and variables → Actions).
 #   macOS (certificat « Developer ID Application » + notarisation) :
@@ -49,6 +49,9 @@ jobs:
           # macOS 15 : sous macOS 26, electron-builder n'arrive plus à déverrouiller le trousseau de signature
           - os: macos-15
             target: --mac
+          # x64 et arm64 (AppImage, deb)
+          - os: ubuntu-latest
+            target: --linux
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -117,6 +120,10 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --mac --publish never
 
+      - name: Build Linux
+        if: runner.os == 'Linux'
+        run: npx electron-builder --linux --publish never
+
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ matrix.os }}
@@ -124,6 +131,8 @@ jobs:
             code/dist/*.exe
             code/dist/*.dmg
             code/dist/*.zip
+            code/dist/*.AppImage
+            code/dist/*.deb
             code/dist/*.blockmap
             code/dist/latest*.yml
           if-no-files-found: error
@@ -149,5 +158,5 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "FrigateView ${GITHUB_REF_NAME#v}" --generate-notes
+            gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Desktop Viewer for Frigate ${GITHUB_REF_NAME#v}" --generate-notes
           fi

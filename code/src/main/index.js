@@ -1,12 +1,13 @@
 import { app, BrowserWindow, ipcMain, shell, session, net, safeStorage, Notification, Tray, Menu, screen, nativeImage, dialog, powerMonitor } from 'electron'
 import { join } from 'node:path'
-import { readFileSync, writeFileSync, rmSync, createWriteStream } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, rmSync, createWriteStream } from 'node:fs'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import tls from 'node:tls'
 import os from 'node:os'
 import { createHash, randomBytes } from 'node:crypto'
 import { resolveLang, translate } from '../shared/langs'
+import { linuxAutostartEntry } from './autostart'
 import { initUpdater } from './updater'
 import { makeLogger } from './logs'
 import { remapScreens } from './screenMatch'
@@ -15,6 +16,10 @@ import { isAllowedHttpUrl, isExternalUrlSafe, allowedIn as allowedInSet, isAppUr
 // Liens externes : http(s) seulement
 const openExternal = (url) => { if (isExternalUrlSafe(url)) shell.openExternal(url) }
 let checkUpdates = () => {}
+
+// Nom affiché. L'ancien nom subsiste dans « productName » (racine de package.json), « name » et l'appId :
+// ils fixent le dossier utilisateur, l'entrée du Trousseau et la mise à jour des postes déjà installés. Ne pas les changer.
+const APP_NAME = 'Desktop Viewer for Frigate'
 
 // Traductions (les mêmes fichiers que la fenêtre)
 const LOCALES = Object.fromEntries(Object.entries(import.meta.glob('../shared/locales/*.json', { eager: true, import: 'default' })).map(([p, m]) => [p.match(/(\w+)\.json$/)[1], m]))
@@ -191,10 +196,12 @@ ipcMain.handle('auth:logout', async (_e, { origin }) => {
 
 /* ------------------------------------------------------------------
    Mot de passe mémorisé, chiffré par le système
-   (DPAPI sous Windows, Trousseau sous macOS).
+   (DPAPI sous Windows, Trousseau sous macOS, GNOME Keyring ou KWallet sous Linux).
    ------------------------------------------------------------------ */
 ipcMain.handle('secret:save', (_e, value) => {
   if (!safeStorage.isEncryptionAvailable()) return false
+  // Linux sans trousseau (GNOME Keyring, KWallet) : clé connue de tous, on n'enregistre pas le mot de passe
+  if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text') return false
   writeFileSync(file('credentials.bin'), safeStorage.encryptString(JSON.stringify(value)))
   return true
 })
@@ -258,9 +265,21 @@ ipcMain.handle('settings:set', (_e, patch) => {
   return { ...settings, systemLocale: app.getLocale() }
 })
 
+// Linux : Electron ne gère pas le démarrage avec la session, on écrit le fichier d'autostart (XDG)
+function setLinuxAutostart() {
+  const dir = join(app.getPath('appData'), 'autostart')
+  const f = join(dir, 'desktop-viewer-for-frigate.desktop')
+  try {
+    if (!settings.startAtLogin) return rmSync(f, { force: true })
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(f, linuxAutostartEntry({ name: APP_NAME, exec: process.env.APPIMAGE || process.execPath, hidden: settings.startHidden }))
+  } catch (e) { console.error('autostart', e) }
+}
+
 function applySettings() {
-  // Démarrage avec Windows (sans effet en développement)
-  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings.startAtLogin, args: settings.startHidden ? ['--hidden'] : [] })
+  // Démarrage avec la session (sans effet en développement)
+  if (app.isPackaged && process.platform === 'linux') setLinuxAutostart()
+  else if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings.startAtLogin, args: settings.startHidden ? ['--hidden'] : [] })
   refreshTray()
   buildMenu()
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send('settings:changed', { ...settings, systemLocale: app.getLocale() })
@@ -289,7 +308,7 @@ function loadRenderer(win, query = {}) {
 function baseOptions() {
   return {
     backgroundColor: '#111827',
-    title: 'FrigateView',
+    title: APP_NAME,
     icon: appIcon(),
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: true, contextIsolation: true, nodeIntegration: false }
   }
@@ -473,7 +492,21 @@ function buildMenu() {
   const c = uiState.connected
   const isMac = process.platform === 'darwin'
   const template = [
-    ...(isMac ? [{ role: 'appMenu', label: 'FrigateView' }] : []),
+    // Libellés explicites : app.name reste l'ancien nom (dossier utilisateur, Trousseau)
+    ...(isMac ? [{
+      label: APP_NAME,
+      submenu: [
+        { label: tr('menu.about'), click: showAbout },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide', label: `Hide ${APP_NAME}` },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit', label: tr('menu.quit') }
+      ]
+    }] : []),
     {
       label: tr('menu.file'),
       submenu: [
@@ -601,7 +634,7 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
-// Statistiques : processeur et mémoire de FrigateView (tous ses processus) et du PC
+// Statistiques : processeur et mémoire de Desktop Viewer for Frigate (tous ses processus) et du PC
 let lastCpu = null
 function systemCpu() {
   const t = os.cpus().reduce((a, c) => { const v = c.times; a.idle += v.idle; a.total += v.user + v.nice + v.sys + v.irq + v.idle; return a }, { idle: 0, total: 0 })
@@ -631,9 +664,9 @@ ipcMain.handle('tray:status', (_e, text) => { trayStatus = text; refreshTray(); 
 
 function refreshTray() {
   if (!tray) return
-  tray.setToolTip(`FrigateView${trayStatus ? ' — ' + trayStatus : ''}`)
+  tray.setToolTip(`${APP_NAME}${trayStatus ? ' — ' + trayStatus : ''}`)
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `FrigateView${trayStatus ? ' · ' + trayStatus : ''}`, enabled: false },
+    { label: `${APP_NAME}${trayStatus ? ' · ' + trayStatus : ''}`, enabled: false },
     { type: 'separator' },
     { label: tr('menu.show'), click: showMain },
     { label: tr('menu.dnd'), type: 'checkbox', checked: settings.dnd, click: (i) => { settings.dnd = i.checked; saveSettings(); applySettings() } },
@@ -709,10 +742,10 @@ app.on('window-all-closed', () => {
    Optionnel : FV_SMOKE_JS = script exécuté dans la fenêtre avant capture.
    ------------------------------------------------------------------ */
 // À propos : version, licence et mention d'origine (exigée par ADDITIONAL_TERMS.md)
-const REPO = 'https://github.com/dimer47/FrigateView'
+const REPO = 'https://github.com/dimer47/desktop-viewer-for-frigate'
 async function showAbout() {
   const detail = `${tr('main.aboutText')}\n${uiState.version ? `${tr('main.aboutServer', { version: uiState.version })}\n` : ''}Electron ${process.versions.electron} · Chromium ${process.versions.chrome}\n\n${tr('main.aboutLicense')}\n${tr('main.aboutOrigin', { url: REPO })}`
-  const { response } = await dialog.showMessageBox(mainWin, { type: 'info', title: tr('menu.about'), message: `FrigateView ${app.getVersion()}`, detail, icon: appIcon(), buttons: [tr('common.close'), tr('main.aboutLicenses')], defaultId: 0, cancelId: 0 })
+  const { response } = await dialog.showMessageBox(mainWin, { type: 'info', title: tr('menu.about'), message: `${APP_NAME} ${app.getVersion()}`, detail, icon: appIcon(), buttons: [tr('common.close'), tr('main.aboutLicenses')], defaultId: 0, cancelId: 0 })
   if (response === 1) openExternal(`${REPO}/blob/main/THIRD_PARTY_NOTICES.md`)
 }
 
