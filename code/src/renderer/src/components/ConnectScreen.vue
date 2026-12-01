@@ -101,7 +101,7 @@ const fp = (f) => (f || '').replace(/^sha256\//, '')
     <form class="w-[460px] rounded-2xl border border-line-2 bg-modal p-7 shadow-2xl" @submit.prevent="go">
       <div class="mb-1 flex items-center gap-2 text-[22px] font-bold text-accent">
         <img :src="logo" alt="" width="24" height="24" draggable="false">
-        FrigateView
+        Desktop Viewer for Frigate
       </div>
       <p class="mb-5 text-[13px] leading-relaxed text-ink-2">
         <template v-if="reconnecting">{{ server.authReason ? $t(server.authReason) : $t('connect.signInTo') }} <b class="text-ink">{{ host }}</b></template>

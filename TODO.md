@@ -1,4 +1,4 @@
-# À faire — FrigateView
+# À faire — Desktop Viewer for Frigate
 
 ## Fonctionnalités
 

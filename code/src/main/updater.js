@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import electronUpdater from 'electron-updater'
 
 const { autoUpdater } = electronUpdater
-const RELEASES = 'https://github.com/dimer47/FrigateView/releases/latest'
+const RELEASES = 'https://github.com/dimer47/desktop-viewer-for-frigate/releases/latest'
 const SIX_HOURS = 6 * 3600e3
 
 export function initUpdater({ tr, win, onQuit = () => {} }) {
